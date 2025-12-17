@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI Quiz Generator with Ollama</title>
+  <style>
+  * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      background: #f5f7fa;
+      min-height: 100vh;
+      color: #2c3e50;
+    }
+    header {
+      background: #ffffff;
+      padding: 20px 32px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      border-bottom: 1px solid #e1e8ed;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header h1 { 
+      margin: 0; 
+      font-size: 22px; 
+      color: #2c3e50; 
+      font-weight: 600;
+    }
+    header a { text-decoration: none; color: inherit; }
+    nav { display: flex; gap: 24px; }
+    nav a { 
+      color: #5a6c7d; 
+      text-decoration: none; 
+      cursor: pointer; 
+      padding: 8px 16px;
+      border-radius: 4px;
+      transition: all 0.2s;
+      font-weight: 500;
+      font-size: 15px;
+    }
+    nav a:hover { 
+      background: #f5f7fa; 
+      color: #2c3e50;
+    }
+    main { padding: 32px 24px; max-width: 1000px; margin: 0 auto; }
+    .card {
+      background: #ffffff;
+      padding: 32px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      border: 1px solid #e1e8ed;
+      margin-bottom: 20px;
+    }
+    .question-block { 
+      margin-bottom: 28px; 
+      padding: 20px;
+      background: #fafbfc;
+      border-radius: 6px;
+      border-left: 3px solid #5a6c7d;
+    }
+    .prompt { 
+      margin: 0 0 16px 0; 
+      white-space: pre-wrap; 
+      font-size: 16px;
+      line-height: 1.6;
+      color: #2c3e50;
+    }
+    .option { 
+      display: flex; 
+      align-items: center;
+      margin: 10px 0; 
+      padding: 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border: 1px solid #e1e8ed;
+      background: #ffffff;
+    }
+    .option:hover { background: #f5f7fa; }
+    .option input[type="radio"] {
+      margin-right: 12px;
+      cursor: pointer;
+      width: 18px;
+      height: 18px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 12px 24px;
+      border-radius: 4px;
+      background: #2c3e50;
+      color: #ffffff;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 500;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .btn:hover { 
+      background: #34495e;
+    }
+    .btn:active { opacity: 0.9; }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: #95a5a6;
+    }
+    .btn-secondary:hover { background: #7f8c8d; }
+    .btn-danger {
+      background: #e74c3c;
+    }
+    .btn-danger:hover { background: #c0392b; }
+    .btn-success {
+      background: #27ae60;
+    }
+    .btn-success:hover { background: #229954; }
+    .muted { color: #7f8c8d; font-size: 14px; }
+    .small { font-size: 14px; }
+    .flex { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    input[type="text"], textarea, input[type="number"] { 
+      width: 100%; 
+      padding: 12px; 
+      border-radius: 4px; 
+      border: 1px solid #d1d8e0; 
+      font-size: 14px;
+      transition: border-color 0.2s;
+      font-family: inherit;
+      background: #ffffff;
+    }
+    input:focus, textarea:focus { 
+      outline: none; 
+      border-color: #5a6c7d; 
+      box-shadow: 0 0 0 3px rgba(90, 108, 125, 0.1);
+    }
+    label { 
+      display: block; 
+      margin-top: 16px; 
+      margin-bottom: 6px;
+      font-weight: 500;
+      color: #2c3e50;
+    }
+    .result-correct { 
+      color: #27ae60; 
+      font-weight: 600; 
+      padding: 6px 12px;
+      background: #d5f4e6;
+      border-radius: 4px;
+      display: inline-block;
+    }
+    .result-wrong { 
+      color: #e74c3c; 
+      font-weight: 600; 
+      padding: 6px 12px;
+      background: #fadbd8;
+      border-radius: 4px;
+      display: inline-block;
+    }
+    .notice { 
+      margin-bottom: 20px; 
+      padding: 16px; 
+      border-radius: 4px; 
+      background: #fff8e1; 
+      color: #856404; 
+      border-left: 4px solid #ffc107;
+      font-size: 14px;
+    }
+    .notice-info {
+      background: #e3f2fd;
+      color: #0d47a1;
+      border-left-color: #2196f3;
+    }
+    .notice-success {
+      background: #d5f4e6;
+      color: #155724;
+      border-left-color: #27ae60;
+    }
+    .score-display {
+      text-align: center;
+      padding: 32px;
+      background: #2c3e50;
+      color: #ffffff;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      border: 1px solid #e1e8ed;
+    }
+    .score-display h2 { margin: 0 0 12px 0; font-size: 36px; font-weight: 600; }
+    .score-display p { margin: 0; opacity: 0.95; font-size: 16px; }
+    footer { 
+      text-align: center; 
+      padding: 32px; 
+      color: #7f8c8d; 
+      font-size: 13px;
+      border-top: 1px solid #e1e8ed;
+      background: #ffffff;
+      margin-top: 40px;
+    }
+    .loading { text-align: center; padding: 60px; }
+    .spinner {
+      border: 3px solid #e1e8ed;
+      border-top: 3px solid #5a6c7d;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .question-list { list-style: none; padding: 0; }
+    .question-list li {
+      padding: 16px;
+      margin: 10px 0;
+      background: #fafbfc;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      border: 1px solid #e1e8ed;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #7f8c8d;
+    }
+    .result-item {
+      background: #fafbfc;
+      padding: 20px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      border: 1px solid #e1e8ed;
+    }
+    .result-options {
+      list-style: none;
+      padding-left: 0;
+      margin: 16px 0;
+    }
+    .result-options li {
+      padding: 10px 12px;
+      margin: 6px 0;
+      border-radius: 4px;
+      border: 1px solid #e1e8ed;
+    }
+    .correct-answer { background: #d5f4e6; border-color: #27ae60; }
+    .selected-answer { background: #e3f2fd; border-color: #2196f3; }
+    .wrong-answer { background: #fadbd8; border-color: #e74c3c; }
+    .progress-bar {
+      background: #e1e8ed;
+      height: 8px;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .progress-fill {
+      background: #2c3e50;
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+    .info-badge {
+      display: inline-block;
+      padding: 8px 16px;
+      background: #e3f2fd;
+      color: #0d47a1;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 500;
+      margin-right: 8px;
+      border: 1px solid #bbdefb;
+    }
+    .ai-badge {
+      background: #5a6c7d;
+      color: #ffffff;
+      padding: 4px 10px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .ai-panel {
+      background: #fafbfc;
+      padding: 24px;
+      border-radius: 6px;
+      border: 1px solid #d1d8e0;
+      margin-bottom: 28px;
+    }
+    .generating {
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    h2 { color: #2c3e50; font-weight: 600; }
+    h3 { color: #2c3e50; font-weight: 600; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><a href="#" id="homeLink">🤖 AI Quiz Generator</a></h1>
+    <nav>
+      <a id="startQuiz">Take Quiz</a>
+      <a id="openAdmin">Admin</a>
+      <a id="showHome">Home</a>
+    </nav>
+  </header>
+
+  <main id="app">
+    <div class="card loading">
+      <div class="spinner"></div>
+      <p style="margin-top: 16px;">Loading...</p>
+    </div>
+  </main>
+
+  <footer>
+    <p>AI-Powered Quiz Generator • Using Ollama (Gemma 3 1B) • Built with Flask</p>
+  </footer>
+
+<script>
+/* ---------- Utility Functions ---------- */
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function short(text, maxLen) {
+  if (text.length <= maxLen) return text;
+  return text.substring(0, maxLen) + '...';
+}
+
+/* ---------- State Management ---------- */
+let state = {
+  allQuestions: [],
+  quizQuestions: [],
+  view: 'home',
+  lastResult: null,
+  loading: false,
+  ollamaStatus: null
+};
+
+const QUIZ_SIZE = 10;
+
+/* ---------- API Functions ---------- */
+async function fetchQuestions(){
+  try {
+    const res = await fetch('/api/questions');
+    if(!res.ok) throw new Error('Failed to load questions');
+    state.allQuestions = await res.json();
+    return state.allQuestions;
+  } catch(err) {
+    console.error('Error fetching questions:', err);
+    throw err;
+  }
+}
+
+async function checkOllamaStatus(){
+  try {
+    const res = await fetch('/api/ollama/status');
+    if(!res.ok) throw new Error('Failed to check Ollama');
+    state.ollamaStatus = await res.json();
+    return state.ollamaStatus;
+  } catch(err) {
+    console.error('Error checking Ollama:', err);
+    state.ollamaStatus = { available: false, error: 'Cannot connect' };
+    return state.ollamaStatus;
+  }
+}
+
+async function generateQuestions(topic, count){
+  const res = await fetch('/api/admin/generate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ topic, count })
+  });
+  if(!res.ok) throw new Error('Generation failed');
+  return await res.json();
+}
+
+async function submitAnswers(answers){
+  const res = await fetch('/api/submit', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({answers})
+  });
+  if(!res.ok) throw new Error('Submission failed');
+  return await res.json();
+}
+
+async function addQuestion(data){
+  const res = await fetch('/api/admin/add', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(data)
+  });
+  const result = await res.json();
+  if(!res.ok) throw new Error(result.error || 'Failed to add question');
+  return result;
+}
+
+async function deleteQuestion(id){
+  const res = await fetch(`/api/admin/delete/${id}`, {
+    method: 'DELETE'
+  });
+  if(!res.ok) throw new Error('Failed to delete question');
+  return await res.json();
+}
+
+/* ---------- Quiz Logic ---------- */
+function getRandomQuestions(questions, count) {
+  if(questions.length <= count) {
+    return shuffleArray([...questions]);
+  }
+  const shuffled = shuffleArray([...questions]);
+  return shuffled.slice(0, count);
+}
+
+function shuffleArray(array) {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startNewQuiz() {
+  state.quizQuestions = getRandomQuestions(state.allQuestions, QUIZ_SIZE);
+}
+
+/* ---------- Render Functions ---------- */
+function render(){
+  const app = document.getElementById('app');
+  
+  if(state.loading) {
+    app.innerHTML = `
+      <div class="card loading">
+        <div class="spinner"></div>
+        <p style="margin-top: 16px;">Loading...</p>
+      </div>
+    `;
+    return;
+  }
+
+  if(state.view === 'home'){
+    app.innerHTML = renderHome();
+    attachHomeHandlers();
+  } else if(state.view === 'quiz'){
+    app.innerHTML = renderQuiz();
+    attachQuizHandlers();
+  } else if(state.view === 'result'){
+    app.innerHTML = renderResult();
+    attachResultHandlers();
+  } else if(state.view === 'admin'){
+    app.innerHTML = renderAdmin();
+    attachAdminHandlers();
+  }
+}
+
+function renderHome(){
+  const qs = state.allQuestions;
+  const canTakeQuiz = qs.length >= 1;
+  const quizInfo = qs.length >= QUIZ_SIZE 
+    ? `${QUIZ_SIZE} random questions` 
+    : `All ${qs.length} available questions`;
+  
+  const aiGenerated = qs.filter(q => q.source === 'ai-generated').length;
+  const manualAdded = qs.filter(q => q.source === 'manual').length;
+  
+  return `
+    <section class="card">
+      <h2>Welcome! 👋</h2>
+      <p class="muted">Test your programming knowledge with AI-generated and curated questions.</p>
+      
+      <div style="margin: 24px 0;">
+        <div style="margin-bottom: 16px;">
+          <span class="info-badge">📊 ${qs.length} Total Questions</span>
+          <span class="info-badge">🎲 ${QUIZ_SIZE} per Quiz</span>
+          ${state.ollamaStatus?.available ? 
+            '<span class="info-badge" style="background: #d1fae5; color: #065f46;">🤖 AI Ready</span>' : 
+            '<span class="info-badge" style="background: #fee2e2; color: #991b1b;">⚠️ AI Offline</span>'
+          }
+        </div>
+        <button class="btn" id="startBtn" ${!canTakeQuiz ? 'disabled' : ''}>
+          🚀 Start New Quiz${canTakeQuiz ? ` (${quizInfo})` : ' (Add questions first)'}
+        </button>
+      </div>
+      
+      ${qs.length > 0 ? `
+        <div class="notice notice-info">
+          <strong>📚 Question Bank Stats:</strong><br>
+          🤖 AI-Generated: ${aiGenerated} questions<br>
+          ✍️ Manually Added: ${manualAdded} questions
+        </div>
+        
+        <h3>Question Bank (${qs.length} questions)</h3>
+        <ul class="question-list">
+          ${qs.map(q => `
+            <li>
+              <span>
+                <strong>#${q.id}</strong> ${escapeHtml(short(q.prompt, 60))}
+                ${q.source === 'ai-generated' ? '<span class="ai-badge">AI</span>' : ''}
+              </span>
+              <span class="small muted">${q.options.length} options</span>
+            </li>
+          `).join('')}
+        </ul>
+      ` : `
+        <div class="empty-state">
+          <p>📝 No questions yet</p>
+          <p class="small">Generate questions with AI or add them manually from Admin</p>
+          <button class="btn" id="goToAdminFromEmpty" style="margin-top: 16px;">Go to Admin</button>
+        </div>
+      `}
+    </section>
+  `;
+}
+
+function renderQuiz(){
+  const qs = state.quizQuestions;
+  if(qs.length === 0) {
+    return `
+      <section class="card">
+        <div class="empty-state">
+          <h2>No questions available</h2>
+          <p>Generate or add some questions from the Admin panel first.</p>
+          <button class="btn" id="goToAdmin">Go to Admin</button>
+        </div>
+      </section>
+    `;
+  }
+  
+  return `
+    <section class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <h2>📝 Quiz Time</h2>
+        <span class="info-badge">🎲 ${qs.length} Random Questions</span>
+      </div>
+      <p class="muted">Select the best answer for each question.</p>
+      
+      <form id="quizForm">
+        ${qs.map((q, i) => `
+          <div class="question-block" data-id="${q.id}">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px;">
+              <p class="prompt" style="margin: 0;"><strong>Question ${i+1} of ${qs.length}.</strong> ${escapeHtml(q.prompt)}</p>
+              ${q.source === 'ai-generated' ? '<span class="ai-badge">AI</span>' : ''}
+            </div>
+            ${q.options.map((opt, j) => `
+              <label class="option">
+                <input type="radio" name="q_${q.id}" value="${j}" required>
+                <span>${escapeHtml(opt)}</span>
+              </label>
+            `).join('')}
+          </div>
+        `).join('')}
+        <div class="flex" style="margin-top: 24px;">
+          <button class="btn" type="submit">✓ Submit Answers</button>
+          <button class="btn btn-secondary" type="button" id="cancelQuiz">Cancel</button>
+        </div>
+      </form>
+    </section>
+  `;
+}
+
+function renderResult(){
+  const res = state.lastResult;
+  if(!res) return `<section class="card"><p>No result available</p></section>`;
+  
+  const percentage = Math.round((res.score.correct / res.score.total) * 100);
+  const passed = percentage >= 70;
+  
+  return `
+    <section class="score-display">
+      <h2>🎯 ${percentage}%</h2>
+      <p>You got ${res.score.correct} out of ${res.score.total} questions correct</p>
+      <p style="margin-top: 8px; font-size: 18px;">${passed ? '🎉 Great job!' : '💪 Keep practicing!'}</p>
+      <div class="progress-bar" style="margin-top: 16px; background: rgba(255,255,255,0.3);">
+        <div class="progress-fill" style="width: ${percentage}%; background: white;"></div>
+      </div>
+    </section>
+    
+    <section class="card">
+      <h2>Detailed Results</h2>
+      <div class="notice notice-info">
+        <strong>💡 Tip:</strong> Click "Try Again" to get a new set of randomly selected questions!
+      </div>
+      ${res.details.map((d, idx) => `
+        <div class="result-item">
+          <p class="prompt"><strong>Question ${idx + 1}.</strong> ${escapeHtml(d.prompt)}</p>
+          <ul class="result-options">
+            ${d.options.map((opt, i) => {
+              const isCorrect = i === d.correct_index;
+              const isSelected = i === d.selected;
+              let className = '';
+              let prefix = '';
+              
+              if(isCorrect) {
+                className = 'correct-answer';
+                prefix = '✓ ';
+              }
+              if(isSelected && !isCorrect) {
+                className = 'wrong-answer';
+                prefix = '✗ ';
+              }
+              if(isSelected && isCorrect) {
+                prefix = '✓ ';
+              }
+              
+              return `
+                <li class="${className}">
+                  ${prefix}${escapeHtml(opt)}
+                  ${isCorrect ? ' <strong>(Correct Answer)</strong>' : ''}
+                  ${isSelected && !isCorrect ? ' <strong>(Your Answer)</strong>' : ''}
+                </li>
+              `;
+            }).join('')}
+          </ul>
+          <p style="margin-top: 12px;">
+            ${d.is_correct ? 
+              '<span class="result-correct">✓ Correct</span>' : 
+              '<span class="result-wrong">✗ Incorrect</span>'
+            }
+          </p>
+        </div>
+      `).join('')}
+      
+      <div class="flex" style="margin-top: 24px;">
+        <button class="btn" id="tryAgain">🔄 Try Again (New Questions)</button>
+        <button class="btn btn-secondary" id="backHome">← Back to Home</button>
+      </div>
+    </section>
+  `;
+}
+
+function renderAdmin(){
+  const qs = state.allQuestions.slice().reverse();
+  const ollamaAvailable = state.ollamaStatus?.available || false;
+  
+  return `
+    <section class="card">
+      <h2>⚙️ Admin Panel</h2>
+      <div class="notice">
+        <strong>Note:</strong> This is a demo admin panel with no authentication. For classroom/demo use only.
+      </div>
+      
+      <div style="margin-bottom: 16px;">
+        <span class="info-badge">📚 ${qs.length} Total Questions</span>
+        <span class="info-badge">🎯 ${QUIZ_SIZE} per Quiz</span>
+        ${ollamaAvailable ? 
+          '<span class="info-badge" style="background: #d1fae5; color: #065f46;">🤖 Ollama Ready</span>' : 
+          '<span class="info-badge" style="background: #fee2e2; color: #991b1b;">⚠️ Ollama Offline</span>'
+        }
+      </div>
+      
+      <!-- AI Generation Panel -->
+      <div class="ai-panel">
+        <h3 style="margin-top: 0;">🤖 AI Question Generator</h3>
+        ${ollamaAvailable ? `
+          <p class="muted">Using Ollama with ${state.ollamaStatus.model}</p>
+          <form id="aiGenerateForm">
+            <label>Topic:</label>
+            <input type="text" name="topic" placeholder="e.g., Python basics, JavaScript, Data Structures" value="programming" required />
+            
+            <label>Number of questions to generate (1-10):</label>
+            <input type="number" name="count" min="1" max="10" value="3" required />
+            
+            <div style="margin-top: 16px" class="flex">
+              <button class="btn btn-success" type="submit" id="generateBtn">
+                ✨ Generate with AI
+              </button>
+            </div>
+          </form>
+          <div id="generationStatus" style="margin-top: 12px;"></div>
+        ` : `
+          <p style="color: #991b1b;">⚠️ Ollama is not running or not accessible.</p>
+          <p class="small muted">Make sure Ollama is installed and running on localhost:11434</p>
+          <button class="btn btn-secondary" id="retryOllama">🔄 Retry Connection</button>
+        `}
+      </div>
+      
+      <!-- Manual Entry -->
+      <h3>✍️ Add Question Manually</h3>
+      <form id="adminForm">
+        <label>Question Prompt:</label>
+        <textarea name="prompt" rows="3" placeholder="Enter your question here..." required></textarea>
+        
+        <label>Answer Options (one per line):</label>
+        <textarea name="options" rows="4" placeholder="Option 1\nOption 2\nOption 3\nOption 4" required></textarea>
+        
+        <label>Correct Answer Index (0 = first option, 1 = second, etc.):</label>
+        <input type="number" name="answer" placeholder="0" min="0" required />
+        
+        <div style="margin-top: 16px" class="flex">
+          <button class="btn" type="submit">✓ Add Question</button>
+          <button class="btn btn-secondary" type="button" id="adminCancel">Cancel</button>
+        </div>
+      </form>
+      
+      <hr style="margin: 32px 0; border: none; border-top: 1px solid #e5e7eb;"/>
+      
+      <h3>Question Bank (${qs.length} questions)</h3>
+      ${qs.length > 0 ? `
+        <ul class="question-list">
+          ${qs.map(q => `
+            <li>
+              <span style="flex: 1;">
+                <strong>#${q.id}</strong> ${escapeHtml(short(q.prompt, 50))}
+                ${q.source === 'ai-generated' ? '<span class="ai-badge">AI</span>' : ''}
+                <span class="small muted"> • ${q.options.length} options</span>
+              </span>
+              <button class="btn btn-danger" data-delete-id="${q.id}">Delete</button>
+            </li>
+          `).join('')}
+        </ul>
+      ` : `
+        <div class="empty-state">
+          <p>No questions yet. Generate with AI or add manually above!</p>
+        </div>
+      `}
+    </section>
+  `;
+}
+
+/* ---------- Event Handlers ---------- */
+function attachHomeHandlers(){
+  const btn = document.getElementById('startBtn');
+  if(btn && !btn.disabled) {
+    btn.addEventListener('click', loadAndShowQuiz);
+  }
+  
+  const adminBtn = document.getElementById('goToAdminFromEmpty');
+  if(adminBtn) {
+    adminBtn.addEventListener('click', loadAndShowAdmin);
+  }
+}
+
+function attachQuizHandlers(){
+  const form = document.getElementById('quizForm');
+  if(form) {
+    form.addEventListener('submit', async function(e){
+      e.preventDefault();
+      
+      const fd = new FormData(e.target);
+      const answers = {};
+      for(const [k, v] of fd.entries()){
+        answers[k] = v;
+      }
+      
+      try {
+        state.loading = true;
+        render();
+        
+        const data = await submitAnswers(answers);
+        state.lastResult = data;
+        state.view = 'result';
+      } catch(err) {
+        alert('Failed to submit answers: ' + err.message);
+      } finally {
+        state.loading = false;
+        render();
+      }
+    });
+  }
+
+  const cancelBtn = document.getElementById('cancelQuiz');
+  if(cancelBtn) {
+    cancelBtn.addEventListener('click', () => {
+      state.view = 'home';
+      render();
+    });
+  }
+  
+  const adminBtn = document.getElementById('goToAdmin');
+  if(adminBtn) {
+    adminBtn.addEventListener('click', loadAndShowAdmin);
+  }
+}
+
+function attachResultHandlers(){
+  const tryAgainBtn = document.getElementById('tryAgain');
+  if(tryAgainBtn) {
+    tryAgainBtn.addEventListener('click', () => {
+      startNewQuiz();
+      state.view = 'quiz';
+      render();
+    });
+  }
+  
+  const backBtn = document.getElementById('backHome');
+  if(backBtn) {
+    backBtn.addEventListener('click', loadAndShowHome);
+  }
+}
+
+function attachAdminHandlers(){
+  // AI Generation Form
+  const aiForm = document.getElementById('aiGenerateForm');
+  if(aiForm) {
+    aiForm.addEventListener('submit', async function(e){
+      e.preventDefault();
+      
+      const topic = e.target.topic.value.trim();
+      const count = parseInt(e.target.count.value);
+      const statusDiv =document.getElementById('generationStatus');
+      const generateBtn = document.getElementById('generateBtn');
+      
+      if(!topic || count < 1 || count > 10) {
+        alert('Please provide a valid topic and count (1-10)');
+        return;
+      }
+      
+      try {
+        generateBtn.disabled = true;
+        generateBtn.textContent = '⏳ Generating...';
+        generateBtn.classList.add('generating');
+        statusDiv.innerHTML = '<div class="notice notice-info">🤖 AI is thinking... This may take a moment.</div>';
+        
+        const result = await generateQuestions(topic, count);
+        
+        if(result.success > 0) {
+          statusDiv.innerHTML = `
+            <div class="notice notice-success">
+              ✅ Successfully generated ${result.success} questions!
+              ${result.failed > 0 ? `<br>⚠️ ${result.failed} failed to generate.` : ''}
+            </div>
+          `;
+          
+          // Refresh questions
+          await fetchQuestions();
+          render();
+        } else {
+          statusDiv.innerHTML = `
+            <div class="notice" style="background: #fee2e2; color: #991b1b; border-left-color: #dc2626;">
+              ❌ Failed to generate questions. Please try again.
+            </div>
+          `;
+        }
+      } catch(err) {
+        statusDiv.innerHTML = `
+          <div class="notice" style="background: #fee2e2; color: #991b1b; border-left-color: #dc2626;">
+            ❌ Error: ${err.message}
+          </div>
+        `;
+      } finally {
+        generateBtn.disabled = false;
+        generateBtn.textContent = '✨ Generate with AI';
+        generateBtn.classList.remove('generating');
+      }
+    });
+  }
+  
+  // Retry Ollama connection
+  const retryBtn = document.getElementById('retryOllama');
+  if(retryBtn) {
+    retryBtn.addEventListener('click', async () => {
+      state.loading = true;
+      render();
+      await checkOllamaStatus();
+      state.loading = false;
+      render();
+    });
+  }
+  
+  // Manual Add Form
+  const adminForm = document.getElementById('adminForm');
+  if(adminForm) {
+    adminForm.addEventListener('submit', async function(e){
+      e.preventDefault();
+      
+      const prompt = e.target.prompt.value.trim();
+      const optionsText = e.target.options.value.trim();
+      const answer = parseInt(e.target.answer.value);
+      
+      const options = optionsText.split('\n').map(x => x.trim()).filter(x => x);
+      
+      if(!prompt || options.length < 2) {
+        alert('Please provide a question and at least 2 options');
+        return;
+      }
+      
+      if(answer < 0 || answer >= options.length) {
+        alert(`Answer index must be between 0 and ${options.length - 1}`);
+        return;
+      }
+      
+      try {
+        await addQuestion({ prompt, options, answer_index: answer });
+        await fetchQuestions();
+        e.target.reset();
+        render();
+      } catch(err) {
+        alert('Failed to add question: ' + err.message);
+      }
+    });
+  }
+  
+  const cancelBtn = document.getElementById('adminCancel');
+  if(cancelBtn) {
+    cancelBtn.addEventListener('click', loadAndShowHome);
+  }
+  
+  // Delete buttons
+  const deleteButtons = document.querySelectorAll('[data-delete-id]');
+  deleteButtons.forEach(btn => {
+    btn.addEventListener('click', async function(){
+      const id = this.getAttribute('data-delete-id');
+      if(!confirm('Delete this question?')) return;
+      
+      try {
+        await deleteQuestion(id);
+        await fetchQuestions();
+        render();
+      } catch(err) {
+        alert('Failed to delete: ' + err.message);
+      }
+    });
+  });
+}
+
+/* ---------- Navigation ---------- */
+async function loadAndShowHome(){
+  state.loading = true;
+  render();
+  try {
+    await fetchQuestions();
+    await checkOllamaStatus();
+    state.view = 'home';
+  } catch(err) {
+    alert('Error loading data: ' + err.message);
+  } finally {
+    state.loading = false;
+    render();
+  }
+}
+
+async function loadAndShowQuiz(){
+  startNewQuiz();
+  state.view = 'quiz';
+  render();
+}
+
+async function loadAndShowAdmin(){
+  state.loading = true;
+  render();
+  try {
+    await fetchQuestions();
+    await checkOllamaStatus();
+    state.view = 'admin';
+  } catch(err) {
+    alert('Error loading admin: ' + err.message);
+  } finally {
+    state.loading = false;
+    render();
+  }
+}
+
+// Attach nav handlers
+document.getElementById('homeLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  loadAndShowHome();
+});
+
+document.getElementById('showHome').addEventListener('click', (e) => {
+  e.preventDefault();
+  loadAndShowHome();
+});
+
+document.getElementById('startQuiz').addEventListener('click', (e) => {
+  e.preventDefault();
+  if(state.allQuestions.length > 0) {
+    loadAndShowQuiz();
+  } else {
+    alert('No questions available. Please add questions from Admin first.');
+    loadAndShowAdmin();
+  }
+});
+
+document.getElementById('openAdmin').addEventListener('click', (e) => {
+  e.preventDefault();
+  loadAndShowAdmin();
+});
+
+// Initialize on page load
+(async function init(){
+  try {
+    await fetchQuestions();
+    await checkOllamaStatus();
+    state.view = 'home';
+  } catch(err) {
+    console.error('Init error:', err);
+  } finally {
+    state.loading = false;
+    render();
+  }
+})();
+</script>
+</body>
+</html>
