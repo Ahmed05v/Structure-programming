@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -9,6 +10,32 @@ from app import create_app, parse_model_question
 
 
 QUESTION = {"prompt": "Which keyword defines a Python function?", "options": ["def", "fn", "func", "function"], "answer_index": 0}
+
+
+class ConfigurationTests(unittest.TestCase):
+    def test_each_secret_is_required_before_mongodb_client_is_created(self):
+        values = {
+            "FLASK_SECRET_KEY": "test-fixture",
+            "MONGO_URI": "mongodb://127.0.0.1:27017",
+        }
+        for missing in values:
+            remaining = {name: value for name, value in values.items() if name != missing}
+            with self.subTest(missing=missing), patch.dict(os.environ, remaining, clear=True):
+                with patch("app.load_dotenv"), patch("app.MongoClient") as mongo:
+                    with self.assertRaisesRegex(RuntimeError, r"FLASK_SECRET_KEY and MONGO_URI"):
+                        create_app()
+                    mongo.assert_not_called()
+
+    def test_startup_reads_required_configuration_from_environment(self):
+        values = {
+            "FLASK_SECRET_KEY": "test-fixture",
+            "MONGO_URI": "mongodb://127.0.0.1:27017",
+        }
+        with patch.dict(os.environ, values, clear=True), patch("app.load_dotenv"):
+            with patch("app.MongoClient") as mongo:
+                app = create_app()
+        self.assertEqual(app.config["SECRET_KEY"], values["FLASK_SECRET_KEY"])
+        mongo.assert_called_once_with(values["MONGO_URI"], connect=False, serverSelectionTimeoutMS=5000)
 
 
 class ModelResponseTests(unittest.TestCase):
