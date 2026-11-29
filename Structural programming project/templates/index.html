@@ -847,7 +847,7 @@ function attachAdminHandlers(){
       } catch(err) {
         statusDiv.innerHTML = `
           <div class="notice" style="background: #fee2e2; color: #991b1b; border-left-color: #dc2626;">
-            ❌ Error: ${err.message}
+            ❌ Error: ${escapeHtml(err.message)}
           </div>
         `;
       } finally {
